@@ -913,9 +913,9 @@ def pengguna():
                 salah = "Peran tidak dikenal."
             elif peran == "guru" and not (paud_id and q("SELECT 1 FROM paud WHERE id=?", (paud_id,), satu=True)):
                 salah = "Pilih PAUD/TK untuk akun guru."
-            if salah:
-                flash(salah, "err")
+            if salah:  # tampil di dalam pop-up yang dibuka lagi beserta isian sebelumnya
                 session["form_pengguna"] = {k: f.get(k, "") for k in ("nama", "username", "peran", "paud_id", "hp", "jabatan")}
+                session["form_pengguna"]["_salah"] = salah
             else:
                 db().execute("INSERT INTO pengguna (username,password_hash,nama,hp,jabatan,peran,paud_id,aktif) "
                              "VALUES (?,?,?,?,?,?,?,1)",
@@ -929,7 +929,14 @@ def pengguna():
              "LEFT JOIN kelurahan k ON k.id=pa.kelurahan_id ORDER BY p.aktif, p.peran DESC, p.nama")
     opsi_paud = q("SELECT pa.id, pa.nama, k.nama AS kel FROM paud pa JOIN kelurahan k ON k.id=pa.kelurahan_id "
                   "ORDER BY k.nama, pa.nama")
-    return render_template("pengguna.html", rows=rows, opsi_paud=opsi_paud,
+    jml = {
+        "total": len(rows),
+        "aktif": sum(1 for r in rows if r["aktif"]),
+        "guru": sum(1 for r in rows if r["aktif"] and r["peran"] == "guru"),
+        "puskesmas": sum(1 for r in rows if r["aktif"] and r["peran"] == "puskesmas"),
+        "menunggu": sum(1 for r in rows if not r["aktif"]),
+    }
+    return render_template("pengguna.html", rows=rows, opsi_paud=opsi_paud, jml=jml,
                            isian=session.pop("form_pengguna", {}))
 
 
