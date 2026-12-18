@@ -3,10 +3,11 @@ import csv
 import io
 import json
 import os
+import re
 import secrets
 import sqlite3
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from functools import wraps
 
 from flask import (Flask, Response, abort, flash, g, jsonify, redirect,
@@ -95,6 +96,7 @@ def _cache_statis(resp):
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["MAX_FORM_MEMORY_SIZE"] = 2 * 1024 * 1024  # foto profil (data URL)
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)  # "Ingat saya"
 
 SKEMA = """
 CREATE TABLE IF NOT EXISTS kelurahan (
@@ -395,6 +397,8 @@ def login():
             else:
                 session.clear()
                 session["uid"] = u["id"]
+                # Ingat saya: cookie bertahan 30 hari; jika tidak, sesi berakhir saat browser ditutup
+                session.permanent = request.form.get("ingat") == "1"
                 nxt = request.args.get("next", "")
                 return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else url_for("index"))
         else:
@@ -890,19 +894,43 @@ def pengguna():
             pw = secrets.token_urlsafe(6)
             db().execute("UPDATE pengguna SET password_hash=? WHERE id=?", (generate_password_hash(pw), f["id"]))
             flash(f"Password baru untuk pengguna tersebut: {pw} (sampaikan langsung ke pengguna).", "ok")
-        elif aksi == "tambah_petugas":
-            un = f["username"].strip().lower()
-            if q("SELECT 1 FROM pengguna WHERE username=?", (un,), satu=True) or len(f["password"]) < 6:
-                flash("Username sudah dipakai atau password kurang dari 6 karakter.", "err")
+        elif aksi in ("tambah_pengguna", "tambah_petugas"):
+            un = f.get("username", "").strip().lower()
+            nama = " ".join(f.get("nama", "").split())[:100]
+            peran = f.get("peran", "puskesmas")
+            pw = f.get("password", "")
+            paud_id = f.get("paud_id") or None
+            salah = None
+            if not nama:
+                salah = "Nama wajib diisi."
+            elif not re.fullmatch(r"[a-z0-9_.]{3,30}", un):
+                salah = "Username 3-30 karakter: huruf kecil, angka, titik, atau garis bawah."
+            elif q("SELECT 1 FROM pengguna WHERE username=?", (un,), satu=True):
+                salah = f"Username '{un}' sudah dipakai."
+            elif len(pw) < 6:
+                salah = "Password minimal 6 karakter."
+            elif peran not in ("guru", "puskesmas"):
+                salah = "Peran tidak dikenal."
+            elif peran == "guru" and not (paud_id and q("SELECT 1 FROM paud WHERE id=?", (paud_id,), satu=True)):
+                salah = "Pilih PAUD/TK untuk akun guru."
+            if salah:
+                flash(salah, "err")
+                session["form_pengguna"] = {k: f.get(k, "") for k in ("nama", "username", "peran", "paud_id", "hp", "jabatan")}
             else:
-                db().execute("INSERT INTO pengguna (username,password_hash,nama,peran,aktif) "
-                             "VALUES (?,?,?, 'puskesmas', 1)", (un, generate_password_hash(f["password"]), f["nama"]))
-                flash("Akun petugas ditambahkan.", "ok")
+                db().execute("INSERT INTO pengguna (username,password_hash,nama,hp,jabatan,peran,paud_id,aktif) "
+                             "VALUES (?,?,?,?,?,?,?,1)",
+                             (un, generate_password_hash(pw), nama, f.get("hp", "").strip()[:30] or None,
+                              f.get("jabatan", "").strip()[:80] or None, peran, paud_id if peran == "guru" else None))
+                flash(f"Akun {'guru' if peran == 'guru' else 'petugas Puskesmas'} '{un}' ditambahkan dan langsung aktif. "
+                      "Sampaikan username & password kepada yang bersangkutan.", "ok")
         db().commit()
         return redirect(url_for("pengguna"))
     rows = q(f"SELECT {KOL_PENGGUNA}, pa.nama AS paud, k.nama AS kel FROM pengguna p LEFT JOIN paud pa ON pa.id=p.paud_id "
              "LEFT JOIN kelurahan k ON k.id=pa.kelurahan_id ORDER BY p.aktif, p.peran DESC, p.nama")
-    return render_template("pengguna.html", rows=rows)
+    opsi_paud = q("SELECT pa.id, pa.nama, k.nama AS kel FROM paud pa JOIN kelurahan k ON k.id=pa.kelurahan_id "
+                  "ORDER BY k.nama, pa.nama")
+    return render_template("pengguna.html", rows=rows, opsi_paud=opsi_paud,
+                           isian=session.pop("form_pengguna", {}))
 
 
 @app.route("/wilayah")

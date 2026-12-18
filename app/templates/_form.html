@@ -1,0 +1,10 @@
+{% from "_ikon.html" import ikon %}
+{# Kolom password dengan tombol tampilkan/sembunyikan. extra = atribut tambahan input (mis. 'minlength=6 required') #}
+{% macro input_password(id, name, autocomplete='current-password', extra='required', placeholder='') -%}
+<div class="pw">
+  <input id="{{ id }}" name="{{ name }}" type="password" autocomplete="{{ autocomplete }}" {{ extra|safe }}{% if placeholder %} placeholder="{{ placeholder }}"{% endif %}>
+  <button type="button" data-lihat="{{ id }}" aria-label="Tampilkan password" aria-pressed="false" title="Tampilkan password">
+    <span class="ikon-buka">{{ ikon('mata') }}</span><span class="ikon-tutup">{{ ikon('mata_tutup') }}</span>
+  </button>
+</div>
+{%- endmacro %}

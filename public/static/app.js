@@ -49,7 +49,11 @@ document.addEventListener('pointerdown',e=>{
 
 // lihat/sembunyikan password
 document.addEventListener('click',e=>{
-  const b=e.target.closest('[data-lihat]');if(!b)return;const i=document.getElementById(b.dataset.lihat);i.type=i.type==='password'?'text':'password';
+  const b=e.target.closest('[data-lihat]');if(!b)return;const i=document.getElementById(b.dataset.lihat);if(!i)return;
+  const tampil=i.type==='password';i.type=tampil?'text':'password';
+  b.classList.toggle('terbuka',tampil);b.setAttribute('aria-pressed',String(tampil));
+  const lbl=tampil?'Sembunyikan password':'Tampilkan password';b.setAttribute('aria-label',lbl);b.title=lbl;
+  const pos=i.value.length;i.focus();try{i.setSelectionRange(pos,pos)}catch(_){}
 });
 
 // transisi keluar halaman untuk tautan internal

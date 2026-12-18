@@ -125,8 +125,53 @@ def test_profil_dan_foto():
     assert k.get(f"/foto/{uid}").status_code == 404
 
 
+def _cookie_sesi(resp):
+    return next((h for h in resp.headers.getlist("Set-Cookie") if h.startswith("session=")), "")
+
+
+def test_ingat_saya():
+    k = Klien()
+    k.c.get("/logout"); k.c.get("/login")
+    r = k.post("/login", username="admin", password="admin-uji-123", ingat="1")
+    assert r.status_code == 302 and "Expires=" in _cookie_sesi(r)  # tetap masuk 30 hari
+    k2 = Klien()
+    r = k2.post("/login", username="admin", password="admin-uji-123")
+    assert r.status_code == 302 and "Expires=" not in _cookie_sesi(r)  # berakhir saat browser ditutup
+
+
+def test_tambah_akun_dengan_peran():
+    k = Klien()
+    k.login("admin", "admin-uji-123")
+    assert b'name="peran"' in k.get("/pengguna").data
+    paud_id = db().execute("select id from paud order by id limit 1").fetchone()
+    if not paud_id:
+        k.post("/paud", aksi="tambah_paud", nama="TK Peran", kelurahan_id="1")
+        paud_id = db().execute("select id from paud order by id limit 1").fetchone()
+    paud_id = str(paud_id[0])
+    # guru tanpa PAUD -> ditolak
+    k.post("/pengguna", aksi="tambah_pengguna", peran="guru", nama="Guru Tanpa", username="guru_tanpa", password="abcdef1")
+    assert db().execute("select count(*) from pengguna where username='guru_tanpa'").fetchone()[0] == 0
+    # guru dengan PAUD -> aktif, terikat PAUD
+    k.post("/pengguna", aksi="tambah_pengguna", peran="guru", nama="Guru Baru", username="guru_baru",
+           password="abcdef1", paud_id=paud_id, hp="0813")
+    assert db().execute("select peran, aktif, paud_id from pengguna where username='guru_baru'").fetchone() == ("guru", 1, int(paud_id))
+    # petugas puskesmas -> tanpa PAUD
+    k.post("/pengguna", aksi="tambah_pengguna", peran="puskesmas", nama="Bidan Baru", username="bidan_baru",
+           password="abcdef1", paud_id=paud_id, jabatan="Bidan")
+    assert db().execute("select peran, aktif, paud_id, jabatan from pengguna where username='bidan_baru'").fetchone() == ("puskesmas", 1, None, "Bidan")
+    # username ganda & peran aneh ditolak
+    k.post("/pengguna", aksi="tambah_pengguna", peran="puskesmas", nama="X", username="bidan_baru", password="abcdef1")
+    k.post("/pengguna", aksi="tambah_pengguna", peran="dewa", nama="Y", username="peran_aneh", password="abcdef1")
+    assert db().execute("select count(*) from pengguna where username in ('bidan_baru','peran_aneh')").fetchone()[0] == 1
+    # akun baru bisa login sesuai perannya
+    assert k.login("guru_baru", "abcdef1").status_code == 302 and k.get("/guru").status_code == 200
+    assert k.login("bidan_baru", "abcdef1").status_code == 302 and k.get("/dashboard").status_code == 200
+
+
 if __name__ == "__main__":
     test_alur_lengkap()
     test_kelola_paud_dan_kelurahan_tetap()
     test_profil_dan_foto()
+    test_ingat_saya()
+    test_tambah_akun_dengan_peran()
     print("OK semua uji alur")

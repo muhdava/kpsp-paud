@@ -1,5 +1,8 @@
-{% extends "base.html" %}{% from "_avatar.html" import avatar %}{% block body %}
-<h1>Pengguna</h1>
+{% extends "base.html" %}{% from "_avatar.html" import avatar %}{% from "_ikon.html" import ikon %}{% from "_form.html" import input_password %}{% block body %}
+<div class="kepala">
+  <div><h1>Pengguna</h1><div class="redup kecil">Akun guru PAUD/TK & petugas Puskesmas</div></div>
+  <a class="btn" href="#tambah">{{ ikon('plus') }} Tambah akun</a>
+</div>
 <div class="kartu reveal">
   <div class="tbl-wrap"><table class="tbl-nama">
     <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>PAUD / Kelurahan</th><th>HP</th><th>Status</th><th></th></tr></thead>
@@ -15,17 +18,58 @@
       </td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
-<div class="kartu reveal" style="max-width:640px">
-  <h2>Tambah akun petugas Puskesmas</h2>
-  <form method="post">
-    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="aksi" value="tambah_petugas">
-    <div class="form-row">
-      <div><label>Nama</label><input name="nama" required></div>
-      <div><label>Username</label><input name="username" required pattern="[A-Za-z0-9_.]{3,30}"></div>
-      <div><label>Password (min. 6)</label><input name="password" type="password" required minlength="6" autocomplete="new-password"></div>
+<div class="kartu reveal tambah-akun" id="tambah">
+  <h2><span class="ikon-h">{{ ikon('plus') }}</span>Tambah akun</h2>
+  <p class="redup kecil" style="margin:-6px 0 16px">Akun yang dibuat di sini langsung aktif. Guru juga bisa mendaftar sendiri lewat halaman Daftar lalu diaktifkan di tabel di atas.</p>
+  <form method="post" id="fAkun" action="{{ url_for('pengguna') }}#tambah">
+    <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="aksi" value="tambah_pengguna">
+    {% set peran = isian.peran or 'guru' %}
+    <div class="field">
+      <label>Peran</label>
+      <div class="pilih-peran" role="radiogroup" aria-label="Peran akun">
+        <label class="kartu-peran"><input type="radio" name="peran" value="guru" {{ 'checked' if peran=='guru' }}>
+          <span class="isi">{{ ikon('sekolah') }}<b>Guru PAUD/TK</b><small>Mencatat anak & skrining di satu PAUD/TK</small></span></label>
+        <label class="kartu-peran"><input type="radio" name="peran" value="puskesmas" {{ 'checked' if peran=='puskesmas' }}>
+          <span class="isi">{{ ikon('grafik') }}<b>Petugas Puskesmas</b><small>Dashboard, semua data, tindak lanjut, kelola akun & PAUD</small></span></label>
+      </div>
     </div>
-    <button class="btn">Tambah</button>
+    <div class="form-row">
+      <div><label>Nama lengkap</label><input name="nama" required maxlength="100" value="{{ isian.nama or '' }}"></div>
+      <div><label>No. HP / WhatsApp (opsional)</label><input name="hp" inputmode="tel" maxlength="30" value="{{ isian.hp or '' }}" placeholder="08…"></div>
+    </div>
+    <div class="field kolom-paud" id="kolomPaud">
+      <label>PAUD / TK</label>
+      <select name="paud_id" id="pilihPaud">
+        <option value="">— pilih PAUD/TK —</option>
+        {% for kel, daftar in opsi_paud|groupby('kel') %}
+        <optgroup label="Kelurahan {{ kel }}">{% for p in daftar %}<option value="{{ p.id }}" {{ 'selected' if isian.paud_id == p.id|string }}>{{ p.nama }}</option>{% endfor %}</optgroup>
+        {% endfor %}
+      </select>
+      <small class="redup">PAUD/TK belum ada di daftar? Tambahkan dulu di menu <a href="{{ url_for('kelola_paud') }}">PAUD/TK</a>.</small>
+    </div>
+    <div class="form-row">
+      <div><label>Jabatan (opsional)</label><input name="jabatan" maxlength="80" value="{{ isian.jabatan or '' }}" id="isiJabatan" placeholder="mis. Guru kelas B"></div>
+      <div><label>Username</label><input name="username" required pattern="[A-Za-z0-9_.]{3,30}" title="3-30 huruf kecil/angka/titik/garis bawah" value="{{ isian.username or '' }}" autocomplete="off"></div>
+    </div>
+    <div class="field">
+      <label>Password awal (min. 6)</label>
+      <div class="pw-baris">{{ input_password('pwAkun', 'password', 'new-password', 'required minlength=6') }}
+        <button type="button" class="btn alt kecil" id="pwAcak">Buat acak</button></div>
+      <small class="redup">Sampaikan langsung ke pemilik akun; ia bisa menggantinya di menu Profil.</small>
+    </div>
+    <div class="form-tombol"><button class="btn">{{ ikon('plus') }} Tambah akun</button></div>
   </form>
-  <p class="kecil redup">Guru mendaftar sendiri lewat halaman Daftar, lalu diaktifkan di sini.</p>
 </div>
 {% endblock %}
+{% block script %}<script>
+(function(){
+  const f=document.getElementById('fAkun'),kol=document.getElementById('kolomPaud'),sel=document.getElementById('pilihPaud'),jab=document.getElementById('isiJabatan');
+  function atur(){const guru=f.peran.value==='guru';kol.classList.toggle('sembunyi',!guru);sel.required=guru;
+    jab.placeholder=guru?'mis. Guru kelas B':'mis. Bidan / Nutrisionis'}
+  f.querySelectorAll('input[name=peran]').forEach(r=>r.addEventListener('change',atur));atur();
+  document.getElementById('pwAcak').onclick=()=>{
+    const h='abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789',a=new Uint32Array(10);crypto.getRandomValues(a);
+    const i=document.getElementById('pwAkun');i.value=[...a].map(x=>h[x%h.length]).join('');
+    i.type='text';const b=i.parentElement.querySelector('[data-lihat]');b.classList.add('terbuka');b.setAttribute('aria-pressed','true');i.select()};
+})();
+</script>{% endblock %}

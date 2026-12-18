@@ -541,3 +541,43 @@ main.lebar{max-width:1640px}
 /* ---- kolom nama (kolom pertama) rata kiri di semua tabel ---- */
 .tbl-nama th:first-child,.tbl-nama td:first-child{text-align:left!important;padding-left:18px}
 .tbl-nama td:first-child .nama-anak{justify-content:flex-start!important}
+
+/* ---- kolom password: tombol tampilkan / sembunyikan ---- */
+.pw input{padding-right:46px}
+.pw button{width:36px;height:36px;display:grid;place-items:center;right:5px}
+.pw button svg{width:19px;height:19px;display:block}
+.pw .ikon-tutup{display:none}
+.pw button.terbuka .ikon-buka{display:none}
+.pw button.terbuka .ikon-tutup{display:block;animation:pop .3s var(--ease-pop)}
+.pw button:focus-visible{outline:2px solid var(--utama);outline-offset:1px}
+
+/* ---- ingat saya ---- */
+.cek-ingat{display:flex;align-items:center;gap:10px;margin:0 0 18px;font-weight:500;font-size:14px;cursor:pointer;user-select:none}
+.cek-ingat input{position:absolute;opacity:0;width:1px;height:1px}
+.cek-ingat .kotak{flex:0 0 auto;width:20px;height:20px;border-radius:6px;border:1.5px solid #b9cbc5;background:#fff;display:grid;place-items:center;
+  transition:background .2s,border-color .2s,transform .25s var(--ease-pop)}
+.cek-ingat .kotak::after{content:"";width:10px;height:6px;border-left:2.5px solid #fff;border-bottom:2.5px solid #fff;transform:rotate(-45deg) scale(0);margin-top:-3px;transition:transform .25s var(--ease-pop)}
+.cek-ingat input:checked+.kotak{background:var(--utama);border-color:var(--utama)}
+.cek-ingat input:checked+.kotak::after{transform:rotate(-45deg) scale(1)}
+.cek-ingat input:focus-visible+.kotak{box-shadow:0 0 0 4px rgba(13,138,118,.2)}
+.cek-ingat:active .kotak{transform:scale(.9)}
+.cek-ingat small{font-size:12px}
+
+/* ---- tambah akun: pilihan peran ---- */
+.tambah-akun{max-width:820px}
+.pilih-peran{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.kartu-peran{margin:0;cursor:pointer}
+.kartu-peran input{position:absolute;opacity:0;width:1px;height:1px}
+.kartu-peran .isi{display:flex;flex-direction:column;gap:4px;height:100%;padding:14px 16px;border:1.5px solid var(--garis);border-radius:14px;background:#fff;
+  transition:border-color .25s,background .25s,box-shadow .3s,transform .25s var(--ease)}
+.kartu-peran .isi svg{width:22px;height:22px;color:var(--utama);margin-bottom:2px}
+.kartu-peran .isi b{font-size:15px}.kartu-peran .isi small{color:var(--redup);font-weight:500;font-size:12.5px;line-height:1.35}
+.kartu-peran:hover .isi{transform:translateY(-2px);box-shadow:var(--shadow)}
+.kartu-peran input:checked+.isi{border-color:var(--utama);background:var(--utama-soft);box-shadow:0 0 0 3px rgba(13,138,118,.12)}
+.kartu-peran input:focus-visible+.isi{outline:2px solid var(--utama);outline-offset:2px}
+.kolom-paud{transition:opacity .3s var(--ease)}
+.kolom-paud.sembunyi{display:none}
+.kolom-paud small{display:block;margin-top:6px}
+.pw-baris{display:flex;gap:8px;align-items:stretch}.pw-baris .pw{flex:1}
+.tambah-akun .field>small{display:block;margin-top:6px}
+@media (max-width:600px){.pilih-peran{grid-template-columns:1fr}}

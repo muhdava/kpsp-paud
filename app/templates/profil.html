@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_ikon.html" import ikon %}{% from "_avatar.html" import avatar %}
+{% extends "base.html" %}{% from "_form.html" import input_password %}{% from "_ikon.html" import ikon %}{% from "_avatar.html" import avatar %}
 {% block title %}Profil · Monitoring KPSP{% endblock %}
 {% block body %}
 <div class="profil-wrap">
@@ -81,9 +81,9 @@
       <h2><span class="ikon-h">{{ ikon('mata') }}</span>Ganti password</h2>
       <form method="post">
         <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="aksi" value="password">
-        <div class="field"><label>Password lama</label><div class="pw"><input id="pwLama" type="password" name="lama" required autocomplete="current-password"><button type="button" data-lihat="pwLama" aria-label="Tampilkan">{{ ikon('mata') }}</button></div></div>
-        <div class="field"><label>Password baru (min. 6)</label><div class="pw"><input id="pwBaru" type="password" name="baru" required minlength="6" autocomplete="new-password"><button type="button" data-lihat="pwBaru" aria-label="Tampilkan">{{ ikon('mata') }}</button></div></div>
-        <div class="field"><label>Ulangi password baru</label><input type="password" name="ulang" required minlength="6" autocomplete="new-password"></div>
+        <div class="field"><label>Password lama</label>{{ input_password('pwLama', 'lama') }}</div>
+        <div class="field"><label>Password baru (min. 6)</label>{{ input_password('pwBaru', 'baru', 'new-password', 'required minlength=6') }}</div>
+        <div class="field"><label>Ulangi password baru</label>{{ input_password('pwUlang', 'ulang', 'new-password', 'required minlength=6') }}</div>
         <div class="kekuatan" aria-hidden="true"><i id="pwBar"></i></div>
         <div class="form-tombol"><button class="btn">{{ ikon('cek') }} Ganti password</button></div>
       </form>

@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_ikon.html" import ikon %}{% block title %}Daftar Guru · Monitoring KPSP{% endblock %}
+{% extends "base.html" %}{% from "_form.html" import input_password %}{% from "_ikon.html" import ikon %}{% block title %}Daftar Guru · Monitoring KPSP{% endblock %}
 {% block body %}
 <div class="auth-wrap">
   <div class="auth-hero">
@@ -29,7 +29,7 @@
       </div>
       <div class="form-row">
         <div><label>Username</label><input name="username" required pattern="[A-Za-z0-9_.]{3,30}" title="3-30 huruf/angka" value="{{ request.form.username }}" autocomplete="username"></div>
-        <div><label>Password (min. 6)</label><div class="pw"><input id="pw" name="password" type="password" required minlength="6" autocomplete="new-password"><button type="button" data-lihat="pw" aria-label="Tampilkan password">{{ ikon('mata') }}</button></div></div>
+        <div><label>Password (min. 6)</label>{{ input_password('pw', 'password', 'new-password', 'required minlength=6') }}</div>
       </div>
       <button class="btn" style="width:100%;padding:12px;margin-top:4px">Daftar</button>
     </form>
