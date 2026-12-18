@@ -13,7 +13,7 @@ hasil skrining, petugas **Puskesmas** memantau rekap per kelurahan/PAUD dan meng
 1. [Arsitektur](#1-arsitektur)
 2. [Struktur folder](#2-struktur-folder)
 3. [Menjalankan di komputer sendiri](#3-menjalankan-di-komputer-sendiri)
-4. [Database (Supabase / PostgreSQL)](#4-database-supabase--postgresql)
+4. [Database (Neon Postgres)](#4-database-neon-postgres)
 5. [Deploy ke Vercel](#5-deploy-ke-vercel)
 6. [Environment variables](#6-environment-variables)
 7. [Peran pengguna & alur aplikasi](#7-peran-pengguna--alur-aplikasi)
@@ -38,17 +38,18 @@ Browser (guru / puskesmas, HP atau laptop)
 │                 render HTML (Jinja), dashboard, ekspor CSV │
 │ Region        : sin1 (Singapura) — dekat database          │
 └───────────────────────────┬──────────────────────────────┘
-                            │ psycopg, DATABASE_URL (role kpsp_app)
+                            │ psycopg, DATABASE_URL (diisi integrasi Neon)
                             ▼
-┌──────────────────────── Supabase ────────────────────────┐
-│ PostgreSQL, schema `kpsp` (tidak diekspos ke API publik)   │
-│ Tidak memakai Supabase Auth / Storage / REST API           │
+┌────────────────── Neon Postgres (Vercel Marketplace) ─────┐
+│ PostgreSQL, schema public, region Singapura                │
+│ "Tidur" saat sepi, bangun otomatis saat ada request        │
+│ Tidak memakai Neon Auth / Data API (hak aksesnya dicabut)  │
 └──────────────────────────────────────────────────────────┘
 ```
 
 - **Satu aplikasi Flask** melayani halaman (server-side rendering dengan Jinja) sekaligus logika.
   Tidak ada framework frontend (React dsb.); interaksi memakai JavaScript biasa di `public/static/app.js`.
-- **Database:** PostgreSQL bila `DATABASE_URL` diisi; jika kosong otomatis **SQLite** lokal
+- **Database:** PostgreSQL (produksi: Neon) bila `DATABASE_URL` diisi; jika kosong otomatis **SQLite** lokal
   (`app/instance/kpsp.db`) — memudahkan pengembangan tanpa Postgres. Kode SQL yang sama berjalan di keduanya
   (kelas `Koneksi` di `app/app.py` mengubah placeholder `?` → `%s` untuk Postgres).
 - **Bahasa:** Python 3.12+ (Vercel memakai 3.12), Flask 3, psycopg 3.
@@ -67,7 +68,7 @@ app/
 public/
   favicon.ico             Ikon tab browser (dilayani CDN Vercel di /favicon.ico)
   static/                 style.css, nav.css, app.js, ikon, manifest, kpsp/hal_*.png
-db/                       Skrip SQL PostgreSQL (migrasi, seed kelurahan, role aplikasi) + README
+db/                       Skrip SQL PostgreSQL (referensi skema, seed kelurahan, role opsional) + README
 tools/                    Skrip bantu: buat admin, bangun ulang tabel WHO, gambar KPSP, ikon
 tests/                    Uji otomatis (pytest)
 vercel.json               Region, fungsi Python, rewrite semua URL ke api/index
@@ -92,19 +93,23 @@ Buka http://127.0.0.1:5000. Pada jalan pertama dibuat database SQLite `app/insta
 - Agar bisa dibuka dari HP di WiFi yang sama: `HOST=0.0.0.0 python app/app.py`.
 - Agar perubahan template langsung terlihat tanpa restart: `DEBUG=1 python app/app.py`
   (tanpa debug, Flask menyimpan template di cache — restart server setelah mengubah HTML).
-- Mencoba terhadap database Supabase dari lokal: isi `DATABASE_URL` sebelum menjalankan
-  (hati-hati, itu database produksi).
+- Mencoba terhadap database produksi dari lokal: isi `DATABASE_URL` (salin dari Neon console)
+  sebelum menjalankan — hati-hati, itu data asli.
 
-## 4. Database (Supabase / PostgreSQL)
+## 4. Database (Neon Postgres)
 
-Database produksi: Supabase project **`kpsp-paud`** (region `ap-southeast-1`). Detail skema & cara
-menyiapkan dari nol ada di **[db/README.md](db/README.md)**. Ringkasnya, jalankan di Supabase SQL Editor:
+Database produksi: **Neon Postgres** dari Vercel Marketplace (paket Free, region Singapura), terhubung
+ke project Vercel `kpsp-paud` — integrasi mengisi `DATABASE_URL` otomatis. Kelola di Vercel →
+**Storage** atau di Neon console. Detail di **[db/README.md](db/README.md)**.
 
-1. `db/migrations/001_skema_awal.sql` — schema `kpsp` + tabel
-2. `db/migrations/002_profil_pengguna.sql` — kolom profil & foto
-3. `db/migrations/003_seed_kelurahan.sql` — 6 kelurahan
-4. `db/004_role_aplikasi.sql` — role `kpsp_app` (ganti password dulu, jangan di-commit)
-5. `python tools/buat_admin.py` → jalankan SQL keluarannya untuk membuat admin pertama
+**Database baru disiapkan otomatis** oleh aplikasi saat start: tabel, 6 kelurahan, dan akun admin awal
+(dari hash `ADMIN_PASSWORD_HASH` / `ADMIN_AWAL_HASH`; password tidak di repo). Untuk database baru:
+1. `python tools/buat_admin.py` → isi hash ke env Vercel `ADMIN_PASSWORD_HASH`.
+2. Vercel → Storage → buat Neon → **Connect Project** `kpsp-paud` (prefix kosong).
+3. Deploy. Login sebagai `admin`, ganti password di menu Profil.
+
+> Sebelumnya (Nov–Des 2026) memakai Supabase; dipindah karena project gratis Supabase di-pause otomatis
+> bila sepi sehingga situs mati. Neon tidur saat sepi tetapi bangun sendiri.
 
 Tabel: `kelurahan` → `paud` → `pengguna` (guru terikat 1 PAUD) & `anak` → `skrining`.
 
@@ -114,7 +119,8 @@ Repo ini terhubung ke project Vercel **kpsp-paud**: **setiap push ke `main` otom
 
 Untuk project Vercel baru:
 1. Vercel → *Add New Project* → import repo ini. Framework preset: biarkan terdeteksi / *Other*.
-2. *Settings → Environment Variables*: isi `DATABASE_URL` dan `SECRET_KEY` (tipe **Secret**).
+2. *Settings → Environment Variables*: isi `SECRET_KEY` (tipe **Secret**). `DATABASE_URL` diisi otomatis
+   dengan menghubungkan database Neon (Storage → Neon → Connect Project).
 3. Deploy. Bila variabel diubah setelahnya, lakukan **Redeploy** agar terbaca.
 
 Hal teknis yang perlu diketahui (sudah ditangani di kode):
@@ -123,14 +129,16 @@ Hal teknis yang perlu diketahui (sudah ditangani di kode):
 - File statis harus di `public/` agar dilayani CDN (bukan lewat Python).
 - Sistem file Vercel read-only: tanpa `DATABASE_URL` aplikasi menampilkan pesan "Konfigurasi belum lengkap".
 - Region fungsi `sin1` agar dekat database Singapura (jauh lebih cepat).
-- Koneksi Postgres dipakai ulang per-thread selama fungsi "hangat"; pooler Supabase mode transaksi
-  (port 6543) sehingga `prepare_threshold=None`.
+- Koneksi Postgres dipakai ulang per-thread selama fungsi "hangat"; pooler Neon (PgBouncer, mode
+  transaksi) sehingga `prepare_threshold=None`.
+- Request pertama setelah situs lama sepi sedikit lebih lambat (Neon & fungsi Vercel "bangun").
 
 ## 6. Environment variables
 
 | Nama | Wajib di Vercel | Keterangan |
 |---|---|---|
-| `DATABASE_URL` | ya | `postgresql://kpsp_app.<ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres` |
+| `DATABASE_URL` | ya | Diisi otomatis oleh integrasi Neon (pooler, `sslmode=require`) |
+| `ADMIN_PASSWORD_HASH` | – | Hash password admin awal untuk database Postgres baru (`tools/buat_admin.py`) |
 | `SECRET_KEY` | ya | Teks acak panjang untuk cookie sesi (`python -c "import secrets;print(secrets.token_hex(32))"`) |
 | `KPSP_DB` | – | Lokasi SQLite lokal (default `app/instance/kpsp.db`) |
 | `ADMIN_PASSWORD` | – | Password admin awal SQLite lokal (default acak) |
@@ -177,7 +185,7 @@ python -m pytest tests -q
 ```
 
 - `tests/test_gizi.py` — umur (termasuk contoh resmi buku SDIDTK), pemilihan KPSP, z-score median WHO ≈ 0, klasifikasi.
-- `tests/test_alur.py` — alur lengkap memakai SQLite sementara (tidak menyentuh Supabase):
+- `tests/test_alur.py` — alur lengkap memakai SQLite sementara (tidak menyentuh database produksi):
   daftar/aktivasi guru, skrining, dashboard, CSV, tindak lanjut, kelola PAUD, kelurahan tetap, profil & foto.
 
 Jalankan uji sebelum push ke `main` (karena push = langsung produksi).
@@ -189,7 +197,7 @@ Jalankan uji sebelum push ke `main` (karena push = langsung produksi).
 | Tabel WHO (`app/data/who_lms.json`) | `python tools/buat_who_lms.py` |
 | Gambar halaman KPSP (`public/static/kpsp/`) | `python tools/ekstrak_gambar_kpsp.py BUKU-BAGAN-SDIDTK-revisi-22082022.pdf` |
 | Ikon PNG/ICO dari `favicon.svg` | `python tools/buat_ikon.py` |
-| Akun admin Puskesmas di Postgres | `python tools/buat_admin.py` |
+| Hash / SQL akun admin Puskesmas di Postgres | `python tools/buat_admin.py` |
 
 PDF Buku Bagan SDIDTK tidak disimpan di repo (7,7 MB); teks pertanyaan sudah ada di `app/data/kpsp.json`.
 
@@ -200,16 +208,18 @@ PDF Buku Bagan SDIDTK tidak disimpan di repo (7,7 MB); teks pertanyaan sudah ada
 - Guru hanya bisa melihat/mengubah anak di PAUD-nya; halaman Puskesmas dibatasi peran.
 - Foto profil: dikecilkan di browser, server hanya menerima JPEG/PNG/WebP (cek *magic bytes*, maks 400 KB),
   dilayani dengan `X-Content-Type-Options: nosniff` dan hanya untuk pengguna yang login.
-- Database: schema `kpsp` tidak diekspos ke API Supabase; aplikasi memakai role `kpsp_app` berhak minimal.
+- Database: hanya diakses lewat aplikasi; hak role API publik (Neon Data API / Supabase) atas tabel dicabut
+  otomatis saat start. Role berhak minimal opsional: `db/004_role_aplikasi.sql`.
 - Rahasia (`DATABASE_URL`, `SECRET_KEY`, password) hanya di Vercel / `app/instance/` (di-ignore Git).
 - File Excel/CSV diabaikan Git karena bisa berisi data pribadi anak.
 
 ## 12. Catatan untuk pengembang berikutnya
 
 - **Belum ada lingkungan staging:** push ke `main` langsung produksi & memakai database produksi.
-  Disarankan: kerja di branch lain (Vercel otomatis membuat Preview URL) dan database terpisah untuk preview.
-- **Menambah kolom/tabel:** tulis migrasi baru di `db/migrations/`, jalankan di Supabase, dan perbarui
-  `SKEMA`/`init_db` di `app/app.py` agar SQLite lokal ikut sama.
+  Integrasi Neon juga memberi `DATABASE_URL` ke Preview (database yang sama!) — untuk uji coba aman,
+  buat branch database Neon terpisah untuk Preview.
+- **Menambah kolom/tabel:** tambahkan ke `SKEMA_PG` dan `SKEMA` (SQLite) di `app/app.py` dengan
+  `IF NOT EXISTS`, catat juga di `db/migrations/` — database produksi ikut diperbarui saat deploy.
 - **Mengubah CSS/JS:** naikkan angka versi `?v=` di `app/templates/base.html` agar browser & CDN mengambil yang baru.
 - **Daftar kelurahan** tetap: ubah di `db/migrations/003_seed_kelurahan.sql` dan `KELURAHAN_TETAP` di `app/app.py`.
 - Tampilan HP: tabel otomatis menjadi kartu (`public/static/app.js` bagian "Tabel -> kartu"), menu bawah di `nav.css`.

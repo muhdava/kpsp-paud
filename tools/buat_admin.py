@@ -1,7 +1,8 @@
-"""Buat SQL untuk menambah akun admin / petugas Puskesmas di database Postgres (Supabase).
+"""Buat SQL (atau hash) untuk akun admin / petugas Puskesmas di database Postgres (Neon).
 
 Password diketik saat dijalankan (tidak tampil di layar), lalu di-hash dengan
-werkzeug (sama seperti aplikasi). Salin SQL keluaran ke Supabase SQL Editor.
+werkzeug (sama seperti aplikasi). Salin SQL keluaran ke SQL Editor Neon, ATAU isi hash-nya ke
+env Vercel ADMIN_PASSWORD_HASH sebelum database baru pertama kali dipakai (admin awal dibuat otomatis).
 
     python tools/buat_admin.py
 
@@ -26,9 +27,11 @@ def main():
     pw = getpass.getpass("Password (min. 6, tidak tampil): ")
     if len(pw) < 6 or pw != getpass.getpass("Ulangi password: "):
         raise SystemExit("Password kurang dari 6 karakter atau tidak sama.")
-    print("\n-- Jalankan di Supabase SQL Editor:")
-    print("INSERT INTO kpsp.pengguna (username, password_hash, nama, peran, aktif)\n"
-          f"VALUES ({sql_teks(username)}, {sql_teks(generate_password_hash(pw))}, {sql_teks(nama)}, 'puskesmas', 1);")
+    h = generate_password_hash(pw)
+    print("\n-- Hash (untuk env ADMIN_PASSWORD_HASH):\n" + h)
+    print("\n-- Atau jalankan di SQL Editor Neon:")
+    print("INSERT INTO pengguna (username, password_hash, nama, peran, aktif)\n"
+          f"VALUES ({sql_teks(username)}, {sql_teks(h)}, {sql_teks(nama)}, 'puskesmas', 1);")
 
 
 if __name__ == "__main__":

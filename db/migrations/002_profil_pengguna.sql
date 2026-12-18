@@ -1,9 +1,9 @@
 -- 002_profil_pengguna.sql
--- Kolom profil & foto pengguna (menu Profil). Sama dengan migrasi
--- "kpsp_profil_pengguna" di Supabase produksi.
+-- Kolom profil & foto pengguna (menu Profil). Sudah termasuk di 001/SKEMA_PG;
+-- dipertahankan untuk database lama yang dibuat sebelum kolom ini ada.
 -- Foto disimpan langsung di database (BYTEA, ±20-40 KB per foto, sudah dikecilkan
 -- di browser menjadi JPEG 320x320) sehingga tidak perlu storage terpisah.
-ALTER TABLE kpsp.pengguna
+ALTER TABLE pengguna
   ADD COLUMN IF NOT EXISTS email TEXT,
   ADD COLUMN IF NOT EXISTS jabatan TEXT,
   ADD COLUMN IF NOT EXISTS nip TEXT,

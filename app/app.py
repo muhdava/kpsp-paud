@@ -266,12 +266,31 @@ ADMIN_AWAL_HASH = os.environ.get("ADMIN_PASSWORD_HASH") or (
     "78bd04898c90c9feabfa42fe5ba402e4acad5af83193c4edf09230484117162d4")
 
 
+def _tutup_akses_api(con):
+    """Data hanya diakses lewat aplikasi ini. Cabut hak role API publik penyedia database
+    (Neon Data API / Supabase PostgREST: anonymous, anon, authenticated) atas tabel aplikasi."""
+    con.execute("""
+DO $$ DECLARE r text; t text; BEGIN
+  FOREACH r IN ARRAY ARRAY['anonymous','anon','authenticated'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      FOREACH t IN ARRAY ARRAY['kelurahan','paud','pengguna','anak','skrining'] LOOP
+        IF to_regclass(t) IS NOT NULL THEN
+          EXECUTE format('REVOKE ALL ON %s FROM %I', to_regclass(t), r);
+        END IF;
+      END LOOP;
+    END IF;
+  END LOOP;
+END $$;""")
+
+
 def init_db_pg():
     """Siapkan database Postgres kosong: tabel, 6 kelurahan, admin awal. Cepat bila sudah siap."""
     con = psycopg.connect(DATABASE_URL, prepare_threshold=None, connect_timeout=15)
     try:
         if con.execute("SELECT to_regclass('pengguna')").fetchone()[0] is not None and \
                 con.execute("SELECT 1 FROM pengguna WHERE peran='puskesmas' LIMIT 1").fetchone():
+            _tutup_akses_api(con)
+            con.commit()
             return  # sudah siap (termasuk database Supabase lama: tabel di schema kpsp via search_path)
         con.execute("SELECT pg_advisory_xact_lock(424242)")  # cegah dua instance menyiapkan bersamaan
         con.execute(SKEMA_PG)
@@ -281,6 +300,7 @@ def init_db_pg():
             con.execute("INSERT INTO pengguna (username, password_hash, nama, peran, aktif) "
                         "VALUES ('admin', %s, 'Petugas Puskesmas', 'puskesmas', 1) ON CONFLICT (username) DO NOTHING",
                         (ADMIN_AWAL_HASH,))
+        _tutup_akses_api(con)
         con.commit()
         print("* Database Postgres disiapkan (tabel, kelurahan, admin awal).")
     finally:
