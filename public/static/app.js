@@ -156,3 +156,54 @@ document.querySelectorAll('.tbl-wrap table').forEach(t=>{
   t.classList.add('tbl-kartu');
   t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>{if(h[i]&&!td.hasAttribute('data-label'))td.setAttribute('data-label',h[i])}));
 });
+
+/* ---------- Menu aksi (ikon pensil): pop-up di kiri tombol ---------- */
+(function(){
+  let aktif=null; // {btn, menu, induk}
+  function tutup(segera){
+    if(!aktif)return;const {btn,menu,induk}=aktif;aktif=null;
+    btn.classList.remove('on');btn.setAttribute('aria-expanded','false');
+    const selesai=()=>{menu.hidden=true;menu.classList.remove('keluar','muncul','bawah','atas');induk.appendChild(menu)};
+    if(segera||kurangGerak){selesai();return}
+    menu.classList.remove('muncul');menu.classList.add('keluar');setTimeout(selesai,160);
+  }
+  function posisikan(btn,menu){
+    const r=btn.getBoundingClientRect(),w=menu.offsetWidth,h=menu.offsetHeight,jarak=10,tepi=8;
+    let kiri=r.left-w-jarak,atas=r.top+r.height/2-h/2;
+    if(kiri<tepi){ // tidak muat di kiri (layar sempit) -> tampil di bawah tombol, rata kanan
+      kiri=Math.max(tepi,Math.min(r.right-w,innerWidth-w-tepi));atas=r.bottom+jarak;
+      const bn=document.getElementById('bnMenu'),batasBawah=(bn&&bn.offsetParent?bn.getBoundingClientRect().top:innerHeight)-tepi;
+      if(atas+h>batasBawah){atas=Math.max(tepi,r.top-h-jarak);menu.classList.add('atas')}else menu.classList.add('bawah');
+    }else atas=Math.max(tepi,Math.min(atas,innerHeight-h-tepi));
+    menu.style.left=kiri+'px';menu.style.top=atas+'px';
+    // panah menunjuk ke tengah tombol
+    menu.style.setProperty('--panah-y',(r.top+r.height/2-atas)+'px');
+    menu.style.setProperty('--panah-x',(r.left+r.width/2-kiri)+'px');
+  }
+  document.addEventListener('click',e=>{
+    const btn=e.target.closest('.tombol-pensil');
+    if(btn){
+      e.preventDefault();
+      if(aktif&&aktif.btn===btn){tutup();return}
+      tutup(true);
+      const menu=btn.parentElement.querySelector('.menu-pop');if(!menu)return;
+      aktif={btn,menu,induk:menu.parentElement};
+      document.body.appendChild(menu);menu.hidden=false;posisikan(btn,menu);
+      void menu.offsetWidth;menu.classList.add('muncul');
+      btn.classList.add('on');btn.setAttribute('aria-expanded','true');
+      const pertama=menu.querySelector('[role=menuitem]');if(pertama)setTimeout(()=>pertama.focus({preventScroll:true}),30);
+      return;
+    }
+    if(aktif&&!e.target.closest('.menu-pop'))tutup();
+  });
+  document.addEventListener('keydown',e=>{
+    if(!aktif)return;
+    if(e.key==='Escape'){const b=aktif.btn;tutup();b.focus();}
+    if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+      const it=[...aktif.menu.querySelectorAll('[role=menuitem]')],i=it.indexOf(document.activeElement);
+      e.preventDefault();it[(i+(e.key==='ArrowDown'?1:-1)+it.length)%it.length].focus();
+    }
+  });
+  addEventListener('scroll',()=>tutup(true),{passive:true,capture:true});
+  addEventListener('resize',()=>tutup(true));
+})();

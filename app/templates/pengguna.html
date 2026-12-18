@@ -19,13 +19,21 @@
       <td><span class="nama-anak">{{ avatar(u, 'avatar-md') }}<span>{{ u.nama }}{% if u.jabatan %}<small class="sub-sel">{{ u.jabatan }}</small>{% endif %}</span></span></td><td>{{ u.username }}</td><td>{{ 'Guru' if u.peran=='guru' else 'Puskesmas' }}</td>
       <td>{{ u.paud or '—' }}{% if u.kel %}<br><span class="kecil redup">{{ u.kel }}</span>{% endif %}</td><td>{{ u.hp or '' }}</td>
       <td>{% if u.aktif %}<span class="badge hijau">Aktif</span>{% else %}<span class="badge kuning">Menunggu / nonaktif</span>{% endif %}</td>
-      <td><div class="aksi">
-        <form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ u.id }}">
-          {% if u.aktif %}{% if u.id != user.id %}<button class="btn alt kecil" name="aksi" value="nonaktifkan">Nonaktifkan</button>{% endif %}
-          {% else %}<button class="btn kecil" name="aksi" value="aktifkan">Aktifkan</button>{% endif %}</form>
-        {% if u.id != user.id %}<form method="post" class="inline" onsubmit="return confirm('Buat password baru untuk {{ u.username }}?')"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ u.id }}"><button class="btn alt kecil" name="aksi" value="reset">Reset password</button></form>{% endif %}
-        {% if u.id == user.id %}<span class="badge abu">Akun Anda</span>{% endif %}
-      </div></td></tr>{% endfor %}
+      <td>{% if u.id == user.id %}<span class="badge abu">Akun Anda</span>{% else %}
+        <div class="menu-aksi">
+          <button type="button" class="tombol-pensil" aria-haspopup="menu" aria-expanded="false" aria-label="Aksi untuk {{ u.nama }}" title="Aksi">{{ ikon('pensil') }}</button>
+          <div class="menu-pop" role="menu" aria-label="Aksi untuk {{ u.nama }}" hidden>
+            <div class="menu-judul">{{ u.nama }}<small>@{{ u.username }}</small></div>
+            <form method="post"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ u.id }}">
+              {% if u.aktif %}<button role="menuitem" class="menu-item bahaya" name="aksi" value="nonaktifkan">{{ ikon('daya') }}<span>Nonaktifkan akun<small>Tidak bisa login sampai diaktifkan lagi</small></span></button>
+              {% else %}<button role="menuitem" class="menu-item hijau" name="aksi" value="aktifkan">{{ ikon('cek') }}<span>Aktifkan akun<small>{{ 'Setujui pendaftaran guru' if u.peran=='guru' else 'Bisa login kembali' }}</small></span></button>{% endif %}
+            </form>
+            <form method="post" onsubmit="return confirm('Buat password baru untuk {{ u.username }}? Password lama tidak berlaku lagi.')"><input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="id" value="{{ u.id }}">
+              <button role="menuitem" class="menu-item" name="aksi" value="reset">{{ ikon('kunci') }}<span>Reset password<small>Buat password baru acak</small></span></button>
+            </form>
+          </div>
+        </div>{% endif %}
+      </td></tr>{% endfor %}
     <tr class="baris-kosong" hidden><td colspan="7"><div class="kosong">{{ ikon('kosong') }}<p>Tidak ada akun pada kelompok ini.</p></div></td></tr></tbody>
   </table></div>
 </div>
